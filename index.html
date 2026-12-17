@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>الهروب الكبير 3D | البنك، السجن، والقنابل</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090d16;
+      color: #fff;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.82), rgba(5, 8, 17, 0.96));
+      z-index: 30;
+      padding: 20px;
+      text-align: center;
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay.hidden { opacity: 0; pointer-events: none; }
+
+    .title {
+      font-size: clamp(2.1rem, 6vw, 4rem);
+      font-weight: 900;
+      background: linear-gradient(90deg, #fbbf24, #f97316, #ef4444);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      font-size: 1.05rem;
+      color: #cbd5e1;
+      max-width: 660px;
+      line-height: 1.65;
+      margin-bottom: 22px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      border: none;
+      padding: 13px 36px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(234, 88, 12, 0.45);
+      margin: 6px;
+    }
+    .btn-primary:hover { transform: translateY(-2px) scale(1.03); }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.9);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 12px 30px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: 14px;
+      cursor: pointer;
+      margin: 6px;
+    }
+
+    .controls-hint {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      color: #94a3b8;
+      font-size: 0.86rem;
+    }
+
+    .key-badge {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 3px 9px;
+      border-radius: 7px;
+      color: #f8fafc;
+      font-weight: 700;
+    }
+
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(250, 204, 21, 0.92);
+      box-shadow: 0 0 6px #000;
+    }
+    #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
+    #crosshair::after { left: 8px; top: 0; width: 2px; height: 18px; }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    #hud.hidden { display: none; }
+
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+
+    .hud-card {
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 10px 14px;
+      min-width: 165px;
+    }
+
+    .stat-label { font-size: 0.76rem; color: #94a3b8; }
+    .stat-value { font-size: 1.4rem; font-weight: 900; color: #fbbf24; }
+
+    .stars { font-size: 1.35rem; letter-spacing: 2px; color: #334155; }
+    .stars .active { color: #ef4444; text-shadow: 0 0 10px rgba(239, 68, 68, 0.9); }
+
+    .bars-wrap { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; width: 170px; }
+    .bar-bg { width: 100%; height: 9px; background: rgba(255, 255, 255, 0.12); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; transition: width 0.1s linear; }
+    #healthFill { width: 100%; background: linear-gradient(90deg, #ef4444, #22c55e); }
+    #nitroFill { width: 100%; background: linear-gradient(90deg, #06b6d4, #3b82f6); }
+
+    .hud-bottom { display: flex; justify-content: space-between; align-items: flex-end; }
+    .left-bottom { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+
+    #minimap {
+      width: 140px;
+      height: 140px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.88);
+    }
+
+    .speedometer {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 10px 18px;
+      text-align: center;
+      min-width: 135px;
+    }
+    #speedValue { font-size: 1.8rem; font-weight: 900; color: #38bdf8; line-height: 1; }
+
+    #soundBtn {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    #interactPrompt {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid #fbbf24;
+      color: #fef08a;
+      font-weight: 800;
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      z-index: 22;
+      display: none;
+    }
+
+    #toast {
+      position: fixed;
+      top: 88px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(245, 158, 11, 0.95);
+      color: #0f172a;
+      font-weight: 900;
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      z-index: 22;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    #toast.show { opacity: 1; }
+
+    #damageFlash {
+      position: fixed;
+      inset: 0;
+      background: rgba(239, 68, 68, 0.35);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      z-index: 18;
+    }
+
+    #jailBanner {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(127, 29, 29, 0.92);
+      border: 2px solid #ef4444;
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 16px;
+      text-align: center;
+      z-index: 28;
+      display: none;
+    }
+    #jailActions {
+      margin-top: 8px;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+  <div id="damageFlash"></div>
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+  <div id="interactPrompt">اضغط [E] أو [F] للتفاعل</div>
+
+  <div id="jailBanner">
+    <div style="font-size: 1.25rem; font-weight: 900;">🔒 أنت الآن في السجن!</div>
+    <div id="jailTimerText" style="font-size: 0.95rem; margin-top: 4px;">سيتم الإفراج عنك خلال 10 ثوانٍ</div>
+    <div id="jailActions">
+      <button id="bailBtn" class="btn-primary" style="padding: 8px 18px; font-size: 0.9rem;">دفع كفالة ($1,000)</button>
+      <button id="resetFromJailBtn" class="btn-secondary" style="padding: 8px 18px; font-size: 0.9rem;">إعادة المستوى</button>
+    </div>
+  </div>
+
+  <div id="startScreen" class="overlay">
+    <h1 class="title">الهروب الكبير 3D</h1>
+    <p class="subtitle">
+      <b>المستوى 1:</b> اقتحم البنك المركزي واسرق الخزنة الذهبية، واجه الشرطة بسلاحك التكتيكي والقنابل المتفجرة (<b>G</b>)، وإذا تم القبض عليك ستدخل <b>السجن</b> حتى تدفع الكفالة أو تنتظر الإفراج!
+    </p>
+    <div>
+      <button id="startBtn" class="btn-primary">ابدأ المستوى 1</button>
+    </div>
+    <div class="controls-hint">
+      <span><span class="key-badge">Z/W/↑</span> أمام</span>
+      <span><span class="key-badge">S/↓</span> خلف</span>
+      <span><span class="key-badge">Q/A/D/←→</span> حركة</span>
+      <span><span class="key-badge">E/F</span> دخول/خروج السيارة • سرقة الخزنة</span>
+      <span><span class="key-badge">Click/Ctrl</span> إطلاق النار</span>
+      <span><span class="key-badge">G</span> رمي قنبلة</span>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-card">
+        <div class="stat-label">المستوى <span id="levelBadge" style="color:#f59e0b;font-weight:900;">1</span> • <span id="modeLabel" style="color:#38bdf8;">في السيارة</span></div>
+        <div class="stat-value" id="moneyValue">$0</div>
+        <div class="bars-wrap">
+          <div class="bar-bg"><div id="healthFill" class="bar-fill"></div></div>
+          <div class="bar-bg"><div id="nitroFill" class="bar-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-card" style="text-align: center;">
+        <div class="stat-label">مستوى المطاردة</div>
+        <div class="stars" id="wantedStars">
+          <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+        </div>
+        <div class="stat-label" id="timeValue" style="margin-top:4px; color:#e2e8f0;">00:00</div>
+        <div class="stat-label" id="grenadeLabel" style="margin-top:2px; color:#fca5a5;">💣 القنابل: 5</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="left-bottom">
+        <canvas id="minimap" width="140" height="140"></canvas>
+        <button id="soundBtn">الصوت: تشغيل 🔊</button>
+      </div>
+      <div class="speedometer">
+        <div id="speedValue">0</div>
+        <div class="stat-label" id="speedUnit">كم/س</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // 1. نظام الصوت البرمجي
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.sirenOsc = null;
+        this.sirenGain = null;
+        this.sirenTimer = 0;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      }
+      toggle() {
+        this.enabled = !this.enabled;
+        if (!this.enabled && this.sirenGain) {
+          this.sirenGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+        }
+        return this.enabled;
+      }
+      playShot(isPlayer = true) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = isPlayer ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(isPlayer ? 250 : 185, now);
+        osc.frequency.exponentialRampToValueAtTime(45, now + 0.11);
+        gain.gain.setValueAtTime(isPlayer ? 0.18 : 0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.13);
+      }
+      playExplosion() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(115, now);
+        osc.frequency.exponentialRampToValueAtTime(20, now + 0.6);
+        gain.gain.setValueAtTime(0.36, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.65);
+      }
+      playLoot() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(1100, now + 0.16);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.26);
+      }
+      playDoor() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(170, now);
+        osc.frequency.exponentialRampToValueAtTime(85, now + 0.08);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.11);
+      }
+      updateSiren(dt, active, closestDist) {
+        if (!this.enabled || !this.ctx || !active) {
+          if (this.sirenGain) this.sirenGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+          return;
+        }
+        if (!this.sirenOsc) {
+          this.sirenOsc = this.ctx.createOscillator();
+          this.sirenGain = this.ctx.createGain();
+          this.sirenOsc.type = 'sine';
+          this.sirenGain.gain.value = 0;
+          this.sirenOsc.connect(this.sirenGain);
+          this.sirenGain.connect(this.ctx.destination);
+          this.sirenOsc.start();
+        }
+        this.sirenTimer += dt * 4.2;
+        const freq = 600 + Math.sin(this.sirenTimer) * 180;
+        const vol = Math.max(0, Math.min(0.035, (1 - closestDist / 130) * 0.035));
+        this.sirenOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.04);
+        this.sirenGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.08);
+      }
+    }
+    const sfx = new SoundFX();
+
+    function createPlateTexture(text = '77-PRO-MA') {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 250, 58);
+      ctx.fillStyle = '#1d4ed8'; ctx.fillRect(6, 6, 36, 52);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 20px Arial'; ctx.textAlign = 'center';
+      ctx.fillText('MA', 24, 40);
+      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 34px monospace';
+      ctx.fillText(text, 146, 44);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createBuildingTexture(baseColor) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseColor; ctx.fillRect(0, 0, 256, 512);
+      const cols = 4, rows = 10, padX = 14, padY = 12;
+      const winW = (256 - padX * (cols + 1)) / cols;
+      const winH = (512 - padY * (rows + 1)) / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const x = padX + col * (winW + padX);
+          const y = padY + r * (winH + padY);
+          const lit = Math.random() > 0.42;
+          ctx.fillStyle = lit ? (Math.random() > 0.5 ? '#fde68a' : '#bae6fd') : '#0f172a';
+          ctx.fillRect(x, y, winW, winH);
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    // 2. المشهد، الكاميرا، والسلاح المعتدل
+    const canvas = document.getElementById('gameCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c1428);
+    scene.fog = new THREE.FogExp2(0x0c1428, 0.0048);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.15, 500);
+    scene.add(camera);
+
+    scene.add(new THREE.AmbientLight(0x9fb8e8, 0.78));
+    const moonLight = new THREE.DirectionalLight(0xfff1d6, 0.92);
+    moonLight.position.set(100, 160, 80);
+    moonLight.castShadow = true;
+    scene.add(moonLight);
+
+    const fpWeapon = new THREE.Group();
+    const gunMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.25 });
+    const gunAccent = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.7, roughness: 0.3 });
+    const gunGripMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.9 });
+
+    fpWeapon.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.46), gunMetal));
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.025, 0.36), gunAccent);
+    topRail.position.set(0, 0.072, -0.02); fpWeapon.add(topRail);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.36, 10), gunMetal);
+    barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.02, -0.38); fpWeapon.add(barrel);
+    const muzzleFlash = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    muzzleFlash.position.set(0, 0.02, -0.58); muzzleFlash.visible = false; fpWeapon.add(muzzleFlash);
+    const scope = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.06, 0.13), gunGripMat);
+    scope.position.set(0, 0.11, -0.04); fpWeapon.add(scope);
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.085), gunGripMat);
+    mag.position.set(0, -0.14, -0.08); mag.rotation.x = 0.22; fpWeapon.add(mag);
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.11, 0.22), gunGripMat);
+    stock.position.set(0, -0.03, 0.28); fpWeapon.add(stock);
+    fpWeapon.position.set(0.3, -0.25, -0.52);
+    fpWeapon.visible = false;
+    camera.add(fpWeapon);
+
+    // 3. المدينة + البنك المركزي + السجن + البيوت
+    const MAP_SIZE = 420;
+    const HALF_MAP = MAP_SIZE / 2;
+    const ROADS = [-150, -90, -30, 30, 90, 150];
+    const walls = [];
+
+    const BANK_POS = new THREE.Vector3(60, 0, -60);
+    const VAULT_POS = new THREE.Vector3(60, 1.5, -66);
+    const JAIL_POS = new THREE.Vector3(-120, 0, -120);
+    let bankRobbed = false;
+    let vaultMesh = null;
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_SIZE + 140, MAP_SIZE + 140),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    function buildRoads() {
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      ROADS.forEach((pos) => {
+        const rH = new THREE.Mesh(new THREE.PlaneGeometry(MAP_SIZE, 18), roadMat);
+        rH.rotation.x = -Math.PI / 2; rH.position.set(0, 0.03, pos); scene.add(rH);
+        const rV = new THREE.Mesh(new THREE.PlaneGeometry(18, MAP_SIZE), roadMat);
+        rV.rotation.x = -Math.PI / 2; rV.position.set(pos, 0.03, 0); scene.add(rV);
+        for (let i = -HALF_MAP + 14; i < HALF_MAP - 14; i += 20) {
+          const dH = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.45), lineMat);
+          dH.rotation.x = -Math.PI / 2; dH.position.set(i, 0.05, pos); scene.add(dH);
+          const dV = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 6), lineMat);
+          dV.rotation.x = -Math.PI / 2; dV.position.set(pos, 0.05, i); scene.add(dV);
+        }
+      });
+    }
+    buildRoads();
+
+    function addWall(cx, cz, ww, dd, mat, wh = 12) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, dd), mat);
+      m.position.set(cx, wh / 2, cz);
+      m.castShadow = true;
+      scene.add(m);
+      walls.push({ minX: cx - ww / 2, maxX: cx + ww / 2, minZ: cz - dd / 2, maxZ: cz + dd / 2 });
+      return m;
+    }
+
+    function buildBank(bx, bz) {
+      const w = 26, d = 26, h = 14;
+      const bankMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.2 });
+      const goldTrim = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      floor.position.set(bx, 0.12, bz); scene.add(floor);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.5, 1.2, d + 1.5), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      roof.position.set(bx, h + 0.6, bz); scene.add(roof);
+
+      addWall(bx, bz - d / 2, w, 1, bankMat, h);
+      addWall(bx - w / 2, bz, 1, d, bankMat, h);
+      addWall(bx + w / 2, bz, 1, d, bankMat, h);
+      const doorW = 8, sideW = (w - doorW) / 2;
+      addWall(bx - w / 2 + sideW / 2, bz + d / 2, sideW, 1, bankMat, h);
+      addWall(bx + w / 2 - sideW / 2, bz + d / 2, sideW, 1, bankMat, h);
+
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(10, 1.2, 1.4), goldTrim);
+      sign.position.set(bx, 7.5, bz + d / 2); scene.add(sign);
+
+      vaultMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(4.5, 4.2, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.9, roughness: 0.2, emissive: 0x92400e, emissiveIntensity: 0.4 })
+      );
+      vaultMesh.position.set(bx, 2.2, bz - 6);
+      scene.add(vaultMesh);
+
+      const light = new THREE.PointLight(0xfef08a, 1.8, 35);
+      light.position.set(bx, 9, bz); scene.add(light);
+    }
+    buildBank(BANK_POS.x, BANK_POS.z);
+
+    function buildJailCell(jx, jz) {
+      const size = 14, h = 7;
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+      const barMat = new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.85, roughness: 0.3 });
+
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(size, 0.2, size), stoneMat);
+      floor.position.set(jx, 0.1, jz); scene.add(floor);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(size + 1, 0.6, size + 1), stoneMat);
+      roof.position.set(jx, h + 0.3, jz); scene.add(roof);
+
+      addWall(jx, jz - size / 2, size, 0.8, stoneMat, h);
+      addWall(jx - size / 2, jz, 0.8, size, stoneMat, h);
+      addWall(jx + size / 2, jz, 0.8, size, stoneMat, h);
+
+      for (let x = -size / 2 + 1; x < size / 2; x += 1.4) {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, h, 8), barMat);
+        bar.position.set(jx + x, h / 2, jz + size / 2);
+        scene.add(bar);
+      }
+      walls.push({ minX: jx - size / 2, maxX: jx + size / 2, minZ: jz + size / 2 - 0.5, maxZ: jz + size / 2 + 0.5 });
+
+      const jailLight = new THREE.PointLight(0xef4444, 1.4, 24);
+      jailLight.position.set(jx, 5.5, jz); scene.add(jailLight);
+    }
+    buildJailCell(JAIL_POS.x, JAIL_POS.z);
+
+    function createTallFurnishedHouse(bx, bz, w = 24, d = 24, h = 13) {
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 });
+      const roomWallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), new THREE.MeshStandardMaterial({ color: 0x292524 }));
+      floor.position.set(bx, 0.12, bz); scene.add(floor);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.9, d + 1.2), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      roof.position.set(bx, h + 0.45, bz); scene.add(roof);
+
+      addWall(bx, bz - d / 2, w, 0.8, wallMat, h);
+      addWall(bx - w / 2, bz, 0.8, d, wallMat, h);
+      addWall(bx + w / 2, bz, 0.8, d, wallMat, h);
+      const doorW = 6.5, sideW = (w - doorW) / 2;
+      addWall(bx - w / 2 + sideW / 2, bz + d / 2, sideW, 0.8, wallMat, h);
+      addWall(bx + w / 2 - sideW / 2, bz + d / 2, sideW, 0.8, wallMat, h);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.8, 0.6, 1.2), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      lintel.position.set(bx, 6.2, bz + d / 2); scene.add(lintel);
+
+      addWall(bx - 3.5, bz - 2, 0.6, 8, roomWallMat, 5.5);
+      addWall(bx + 4.5, bz - 5, 7, 0.6, roomWallMat, 5.5);
+
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.8, 4.2), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+      bed.position.set(bx - 7.5, 0.6, bz - 6.5); scene.add(bed);
+      const table = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.1, 2.2), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+      table.position.set(bx + 6.5, 0.75, bz + 4.5); scene.add(table);
+      const innerLight = new THREE.PointLight(0xfef08a, 1.4, 30);
+      innerLight.position.set(bx, h - 1.5, bz); scene.add(innerLight);
+    }
+
+    function buildCity() {
+      const blocks = [-120, -60, 0, 60, 120];
+      const baseColors = ['#1e293b', '#2c3e50', '#34495e', '#3b3347', '#2b3a4a'];
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+
+      blocks.forEach((bx) => {
+        blocks.forEach((bz) => {
+          if (bx === 0 && bz === 0) return;
+          if (bx === BANK_POS.x && bz === BANK_POS.z) return;
+          if (bx === JAIL_POS.x && bz === JAIL_POS.z) return;
+
+          if ((bx === 60 && bz === 0) || (bx === -60 && bz === 0) || (bx === 0 && bz === 60) || (bx === 0 && bz === -60)) {
+            createTallFurnishedHouse(bx, bz, 24, 24, 13);
+            return;
+          }
+
+          const w = 22 + Math.random() * 10;
+          const d = 22 + Math.random() * 10;
+          const h = 16 + Math.random() * 36;
+          const tex = createBuildingTexture(baseColors[Math.floor(Math.random() * baseColors.length)]);
+          const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65 });
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [mat, mat, roofMat, roofMat, mat, mat]);
+          mesh.position.set(bx, h / 2, bz); mesh.castShadow = true; scene.add(mesh);
+          walls.push({ minX: bx - w / 2, maxX: bx + w / 2, minZ: bz - d / 2, maxZ: bz + d / 2 });
+        });
+      });
+    }
+    buildCity();
+
+    // 4. السيارات، الضباط، القنابل، والانفجارات
+    function createCarMesh(bodyColor, isPolice = false, plateText = '77-PRO-MA') {
+      const car = new THREE.Group();
+      const chassis = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 0.78, 4.7),
+        new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.65, roughness: 0.22 })
+      );
+      chassis.position.y = 0.78; chassis.castShadow = true; car.add(chassis);
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.92, 0.7, 2.35),
+        new THREE.MeshStandardMaterial({ color: isPolice ? 0xf8fafc : 0x0f172a, roughness: 0.18 })
+      );
+      cabin.position.set(0, 1.46, -0.2); car.add(cabin);
+      const mirrorMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.6 });
+      const glassMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd });
+      [-1.24, 1.24].forEach((mx) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.24), mirrorMat);
+        m.position.set(mx, 1.24, 0.65); car.add(m);
+        const g = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.05), glassMat);
+        g.position.set(mx, 1.24, 0.52); car.add(g);
+      });
+      const plateMat = new THREE.MeshBasicMaterial({ map: createPlateTexture(plateText) });
+      const plateGeo = new THREE.PlaneGeometry(0.95, 0.26);
+      const fp = new THREE.Mesh(plateGeo, plateMat); fp.position.set(0, 0.58, 2.37); car.add(fp);
+      const rp = new THREE.Mesh(plateGeo, plateMat); rp.position.set(0, 0.64, -2.37); rp.rotation.y = Math.PI; car.add(rp);
+      const wheelGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.36, 12); wheelGeo.rotateZ(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x09090b });
+      [[-1.18, 0.46, 1.45], [1.18, 0.46, 1.45], [-1.18, 0.46, -1.45], [1.18, 0.46, -1.45]].forEach(([wx, wy, wz]) => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat); w.position.set(wx, wy, wz); car.add(w);
+      });
+      if (isPolice) {
+        const redBar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.35), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        redBar.position.set(-0.4, 1.92, -0.1);
+        const blueBar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.35), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+        blueBar.position.set(0.4, 1.92, -0.1);
+        car.add(redBar, blueBar);
+        car.userData.redBar = redBar; car.userData.blueBar = blueBar;
+      }
+      return car;
+    }
+
+    function createPoliceOfficer() {
+      const group = new THREE.Group();
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.05, 0.48), new THREE.MeshStandardMaterial({ color: 0x1e3a8a }));
+      torso.position.y = 1.22; group.add(torso);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.14, 0.52), new THREE.MeshStandardMaterial({ color: 0x09090b }));
+      belt.position.y = 0.78; group.add(belt);
+      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.04), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      badge.position.set(-0.22, 1.45, 0.25); group.add(badge);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+      head.position.y = 2.05; group.add(head);
+      const capTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.68), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      capTop.position.y = 2.3; group.add(capTop);
+      const capVisor = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.28), new THREE.MeshStandardMaterial({ color: 0x09090b }));
+      capVisor.position.set(0, 2.22, 0.34); group.add(capVisor);
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.75, 0.32), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      leftLeg.position.set(-0.22, 0.38, 0); group.add(leftLeg);
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.75, 0.32), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      rightLeg.position.set(0.22, 0.38, 0); group.add(rightLeg);
+      const gun = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.75), new THREE.MeshStandardMaterial({ color: 0x18181b }));
+      gun.position.set(0.45, 1.38, 0.56); group.add(gun);
+      return group;
+    }
+
+    const playerCar = createCarMesh(0xf97316, false, '77-PRO-MA');
+    scene.add(playerCar);
+
+    const lootItems = [];
+    const policeCars = [];
+    const policeOfficers = [];
+    const bullets = [];
+    const grenades = [];
+    const explosions = [];
+
+    function triggerExplosion(pos, radius = 14) {
+      sfx.playExplosion();
+      const ring = new THREE.Mesh(
+        new THREE.SphereGeometry(1.5, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 })
+      );
+      ring.position.copy(pos).add(new THREE.Vector3(0, 1.2, 0));
+      scene.add(ring);
+
+      const sparks = [];
+      for (let i = 0; i < 14; i++) {
+        const sp = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.45, 0.45),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfef08a : 0xef4444 })
+        );
+        sp.position.copy(ring.position);
+        const vel = new THREE.Vector3((Math.random() - 0.5) * 26, Math.random() * 14 + 4, (Math.random() - 0.5) * 26);
+        scene.add(sp);
+        sparks.push({ mesh: sp, vel });
+      }
+      explosions.push({ ring, sparks, life: 0.7 });
+
+      // ضرر الانفجار على سيارات الشرطة والضباط
+      for (let k = policeCars.length - 1; k >= 0; k--) {
+        if (policeCars[k].mesh.position.distanceTo(pos) < radius) {
+          scene.remove(policeCars[k].mesh);
+          policeCars.splice(k, 1);
+          state.money += 800;
+          showToast('💥 تدمرت سيارة شرطة! +$800');
+          setTimeout(() => { if (state.running && !state.jailed) spawnPoliceCar(); }, 4000);
+        }
+      }
+      for (let j = policeOfficers.length - 1; j >= 0; j--) {
+        if (policeOfficers[j].mesh.position.distanceTo(pos) < radius) {
+          scene.remove(policeOfficers[j].mesh);
+          policeOfficers.splice(j, 1);
+          state.money += 300;
+        }
+      }
+    }
+
+    function spawnLoot(count = 14) {
+      const geo = new THREE.OctahedronGeometry(1.0, 0);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.75 });
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(geo, mat);
+        const isH = Math.random() > 0.5;
+        const r = ROADS[Math.floor(Math.random() * ROADS.length)];
+        const along = (Math.random() - 0.5) * (MAP_SIZE - 60);
+        mesh.position.set(isH ? along : r, 1.5, isH ? r : along);
+        scene.add(mesh);
+        lootItems.push({ mesh, value: 500 + Math.floor(Math.random() * 4) * 250 });
+      }
+    }
+
+    function spawnPoliceCar() {
+      const mesh = createCarMesh(0x0f172a, true, 'POLICE-19');
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 85 + Math.random() * 40;
+      mesh.position.set(
+        Math.max(-HALF_MAP + 15, Math.min(HALF_MAP - 15, playerCar.position.x + Math.cos(angle) * dist)),
+        0,
+        Math.max(-HALF_MAP + 15, Math.min(HALF_MAP - 15, playerCar.position.z + Math.sin(angle) * dist))
+      );
+      scene.add(mesh);
+      policeCars.push({ mesh, hp: 5, maxSpeed: 15 + Math.random() * 2.5, cooldown: 0, deployedOfficer: false });
+    }
+
+    function deployOfficerFromCar(pCar) {
+      if (pCar.deployedOfficer) return;
+      pCar.deployedOfficer = true;
+      const officer = createPoliceOfficer();
+      officer.position.set(pCar.mesh.position.x + 2.4, 0, pCar.mesh.position.z);
+      scene.add(officer);
+      policeOfficers.push({ mesh: officer, hp: 3, fireCooldown: 1.0 });
+      showToast('🚨 نزل ضابط شرطة مسلّح ويلاحقك!');
+    }
+
+    function fireBullet(origin, dir, isPlayer) {
+      const mat = new THREE.MeshBasicMaterial({ color: isPlayer ? 0xfef08a : 0xef4444 });
+      const b = new THREE.Mesh(new THREE.SphereGeometry(isPlayer ? 0.14 : 0.18, 6, 6), mat);
+      b.position.copy(origin);
+      scene.add(b);
+      bullets.push({ mesh: b, vel: dir.clone().multiplyScalar(isPlayer ? 95 : 42), life: 1.6, isPlayer });
+      sfx.playShot(isPlayer);
+    }
+
+    function throwGrenade() {
+      if (!state.running || state.inCar || state.jailed || state.grenades <= 0) return;
+      state.grenades -= 1;
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      dir.y += 0.35;
+      dir.normalize();
+      const gMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.26, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0x15803d, emissive: 0xef4444, emissiveIntensity: 0.45 })
+      );
+      gMesh.position.copy(state.playerPos).add(dir.clone().multiplyScalar(1.0));
+      scene.add(gMesh);
+      grenades.push({ mesh: gMesh, vel: dir.multiplyScalar(22), fuse: 1.5 });
+      showToast('💣 تم رمي قنبلة!');
+    }
+
+    // 5. الحالة والتحكم ونظام السجن
+    const state = {
+      level: 1, running: false, inCar: true, jailed: false, jailTimer: 0,
+      money: 0, health: 100, nitro: 100, grenades: 5,
+      wanted: 1, time: 0, speed: 0, carAngle: 0, yaw: 0, pitch: 0,
+      playerPos: new THREE.Vector3(0, 1.75, 0), sirenBlink: 0, shootCooldown: 0
+    };
+
+    const keys = { up: false, down: false, left: false, right: false, nitro: false, brake: false, shoot: false };
+    const crosshair = document.getElementById('crosshair');
+    const interactPrompt = document.getElementById('interactPrompt');
+    const damageFlash = document.getElementById('damageFlash');
+    const jailBanner = document.getElementById('jailBanner');
+    const jailTimerText = document.getElementById('jailTimerText');
+
+    function sendToJail() {
+      state.jailed = true;
+      state.jailTimer = 10;
+      state.inCar = false;
+      state.speed = 0;
+      fpWeapon.visible = false;
+      crosshair.style.display = 'none';
+      if (document.pointerLockElement) document.exitPointerLock();
+      state.playerPos.set(JAIL_POS.x, 1.75, JAIL_POS.z);
+      state.yaw = Math.PI;
+      state.pitch = 0;
+      jailBanner.style.display = 'block';
+      showToast('🔒 تم القبض عليك وإرسالك إلى السجن!');
+    }
+
+    function releaseFromJail() {
+      state.jailed = false;
+      state.health = 100;
+      state.wanted = 1;
+      state.grenades = Math.max(state.grenades, 5);
+      jailBanner.style.display = 'none';
+      playerCar.position.set(0, 0, 0);
+      state.carAngle = 0;
+      state.inCar = true;
+      document.getElementById('modeLabel').textContent = 'في السيارة';
+      document.getElementById('speedUnit').textContent = 'كم/س';
+      showToast('🔓 تم الإفراج عنك! عد إلى المدينة!');
+    }
+
+    document.getElementById('bailBtn').addEventListener('click', () => {
+      if (state.money >= 1000) {
+        state.money -= 1000;
+        releaseFromJail();
+      } else {
+        showToast('لا تملك مالاً كافياً للكفالة ($1,000)');
+      }
+    });
+    document.getElementById('resetFromJailBtn').addEventListener('click', resetGame);
+
+    function handleInteract() {
+      if (!state.running || state.jailed) return;
+      // فحص سرقة خزنة البنك
+      if (!state.inCar && !bankRobbed && state.playerPos.distanceTo(VAULT_POS) < 6.0) {
+        bankRobbed = true;
+        vaultMesh.material.color.setHex(0x334155);
+        vaultMesh.material.emissive.setHex(0x000000);
+        state.money += 5000;
+        state.wanted = 5;
+        state.grenades += 3;
+        sfx.playLoot();
+        spawnPoliceCar();
+        spawnPoliceCar();
+        showToast('💰 سرقت خزنة البنك! +$5,000 و5 نجوم مطاردة!');
+        return;
+      }
+
+      if (state.inCar) {
+        state.inCar = false;
+        state.speed = 0;
+        state.yaw = state.carAngle + Math.PI;
+        state.pitch = 0;
+        state.playerPos.set(
+          playerCar.position.x + Math.cos(state.carAngle) * 3.0,
+          1.75,
+          playerCar.position.z - Math.sin(state.carAngle) * 3.0
+        );
+        fpWeapon.visible = true;
+        crosshair.style.display = 'block';
+        document.getElementById('modeLabel').textContent = 'شخص أول (مسلّح)';
+        document.getElementById('speedUnit').textContent = 'سلاح هجومي';
+        sfx.playDoor();
+        policeCars.forEach((p) => {
+          if (p.mesh.position.distanceTo(state.playerPos) < 95) deployOfficerFromCar(p);
+        });
+      } else if (state.playerPos.distanceTo(playerCar.position) < 6.0) {
+        state.inCar = true;
+        fpWeapon.visible = false;
+        crosshair.style.display = 'none';
+        if (document.pointerLockElement) document.exitPointerLock();
+        document.getElementById('modeLabel').textContent = 'في السيارة';
+        document.getElementById('speedUnit').textContent = 'كم/س';
+        sfx.playDoor();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'w', 'z'].includes(k)) keys.up = true;
+      if (['arrowdown', 's'].includes(k)) keys.down = true;
+      if (['arrowleft', 'a', 'q'].includes(k)) keys.left = true;
+      if (['arrowright', 'd'].includes(k)) keys.right = true;
+      if (k === 'shift') keys.nitro = true;
+      if (k === ' ') keys.brake = true;
+      if (k === 'control') keys.shoot = true;
+      if ((k === 'e' || k === 'f') && !e.repeat) handleInteract();
+      if (k === 'g' && !e.repeat) throwGrenade();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'w', 'z'].includes(k)) keys.up = false;
+      if (['arrowdown', 's'].includes(k)) keys.down = false;
+      if (['arrowleft', 'a', 'q'].includes(k)) keys.left = false;
+      if (['arrowright', 'd'].includes(k)) keys.right = false;
+      if (k === 'shift') keys.nitro = false;
+      if (k === ' ') keys.brake = false;
+      if (k === 'control') keys.shoot = false;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (state.running && !state.inCar && !state.jailed) {
+        if (document.pointerLockElement !== canvas) canvas.requestPointerLock();
+        if (e.button === 0) keys.shoot = true;
+        if (e.button === 2) throwGrenade();
+      }
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('mouseup', () => { keys.shoot = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (state.running && !state.inCar && !state.jailed && document.pointerLockElement === canvas) {
+        state.yaw -= e.movementX * 0.0024;
+        state.pitch = Math.max(-0.55, Math.min(0.55, state.pitch - e.movementY * 0.0022));
+      }
+    });
+
+    const startScreen = document.getElementById('startScreen');
+    const hud = document.getElementById('hud');
+    const moneyValue = document.getElementById('moneyValue');
+    const healthFill = document.getElementById('healthFill');
+    const nitroFill = document.getElementById('nitroFill');
+    const wantedStars = document.getElementById('wantedStars');
+    const timeValue = document.getElementById('timeValue');
+    const speedValue = document.getElementById('speedValue');
+    const grenadeLabel = document.getElementById('grenadeLabel');
+    const toast = document.getElementById('toast');
+    const soundBtn = document.getElementById('soundBtn');
+    const miniCtx = document.getElementById('minimap').getContext('2d');
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toast.classList.remove('show'), 1600);
+    }
+
+    function flashDamage() {
+      damageFlash.style.opacity = '1';
+      setTimeout(() => { damageFlash.style.opacity = '0'; }, 140);
+    }
+
+    function updateHUD() {
+      moneyValue.textContent = `$${state.money.toLocaleString()}`;
+      healthFill.style.width = `${Math.max(0, state.health)}%`;
+      nitroFill.style.width = `${Math.max(0, state.nitro)}%`;
+      grenadeLabel.textContent = `💣 القنابل: ${state.grenades}`;
+      speedValue.textContent = state.inCar ? Math.round(Math.abs(state.speed) * 4.2) : '🔥';
+      const mins = String(Math.floor(state.time / 60)).padStart(2, '0');
+      const secs = String(Math.floor(state.time % 60)).padStart(2, '0');
+      timeValue.textContent = `${mins}:${secs}`;
+      wantedStars.querySelectorAll('span').forEach((s, idx) => s.classList.toggle('active', idx < state.wanted));
+    }
+
+    function drawMinimap() {
+      const size = 140, scale = size / MAP_SIZE;
+      miniCtx.fillStyle = '#0f172a'; miniCtx.fillRect(0, 0, size, size);
+      // البنك (مربع ذهبي كبير)
+      miniCtx.fillStyle = bankRobbed ? '#64748b' : '#f59e0b';
+      miniCtx.fillRect((BANK_POS.x + HALF_MAP) * scale - 5, (BANK_POS.z + HALF_MAP) * scale - 5, 10, 10);
+      // السجن (مربع أحمر داكن)
+      miniCtx.fillStyle = '#991b1b';
+      miniCtx.fillRect((JAIL_POS.x + HALF_MAP) * scale - 4, (JAIL_POS.z + HALF_MAP) * scale - 4, 8, 8);
+      // الغنائم
+      miniCtx.fillStyle = '#fef08a';
+      lootItems.forEach((l) => miniCtx.fillRect((l.mesh.position.x + HALF_MAP) * scale - 2, (l.mesh.position.z + HALF_MAP) * scale - 2, 4, 4));
+      // الشرطة
+      miniCtx.fillStyle = '#ef4444';
+      policeCars.forEach((p) => miniCtx.fillRect((p.mesh.position.x + HALF_MAP) * scale - 3, (p.mesh.position.z + HALF_MAP) * scale - 3, 6, 6));
+      // السيارة واللاعب
+      miniCtx.fillStyle = '#f97316';
+      miniCtx.fillRect((playerCar.position.x + HALF_MAP) * scale - 3.5, (playerCar.position.z + HALF_MAP) * scale - 3.5, 7, 7);
+      if (!state.inCar) {
+        miniCtx.fillStyle = '#38bdf8';
+        miniCtx.beginPath();
+        miniCtx.arc((state.playerPos.x + HALF_MAP) * scale, (state.playerPos.z + HALF_MAP) * scale, 3, 0, Math.PI * 2);
+        miniCtx.fill();
+      }
+    }
+
+    soundBtn.addEventListener('click', () => {
+      sfx.init();
+      soundBtn.textContent = sfx.toggle() ? 'الصوت: تشغيل 🔊' : 'الصوت: كتم 🔇';
+    });
+
+    function resetGame() {
+      sfx.init();
+      lootItems.forEach((i) => scene.remove(i.mesh)); lootItems.length = 0;
+      policeCars.forEach((p) => scene.remove(p.mesh)); policeCars.length = 0;
+      policeOfficers.forEach((o) => scene.remove(o.mesh)); policeOfficers.length = 0;
+      bullets.forEach((b) => scene.remove(b.mesh)); bullets.length = 0;
+      grenades.forEach((g) => scene.remove(g.mesh)); grenades.length = 0;
+      explosions.forEach((ex) => { scene.remove(ex.ring); ex.sparks.forEach((s) => scene.remove(s.mesh)); });
+      explosions.length = 0;
+
+      bankRobbed = false;
+      vaultMesh.material.color.setHex(0xf59e0b);
+      vaultMesh.material.emissive.setHex(0x92400e);
+
+      state.running = true; state.inCar = true; state.jailed = false;
+      state.money = 0; state.health = 100; state.nitro = 100; state.grenades = 5;
+      state.wanted = 1; state.time = 0; state.speed = 0; state.carAngle = 0;
+      playerCar.position.set(0, 0, 0); playerCar.rotation.set(0, 0, 0);
+      fpWeapon.visible = false; crosshair.style.display = 'none';
+      jailBanner.style.display = 'none';
+      document.getElementById('modeLabel').textContent = 'في السيارة';
+      document.getElementById('speedUnit').textContent = 'كم/س';
+
+      spawnLoot(16);
+      spawnPoliceCar();
+      spawnPoliceCar();
+
+      startScreen.classList.add('hidden');
+      hud.classList.remove('hidden');
+      updateHUD();
+    }
+
+    document.getElementById('startBtn').addEventListener('click', resetGame);
+
+    function collides(x, z, r = 1.6) {
+      if (x < -HALF_MAP + r + 3 || x > HALF_MAP - r - 3 || z < -HALF_MAP + r + 3 || z > HALF_MAP - r - 3) return true;
+      for (const w of walls) {
+        if (x + r > w.minX && x - r < w.maxX && z + r > w.minZ && z - r < w.maxZ) return true;
+      }
+      return false;
+    }
+
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (state.running) {
+        if (state.jailed) {
+          state.jailTimer -= dt;
+          jailTimerText.textContent = `سيتم الإفراج عنك خلال ${Math.max(0, Math.ceil(state.jailTimer))} ثوانٍ`;
+          camera.position.set(JAIL_POS.x, 1.9, JAIL_POS.z + 2);
+          camera.lookAt(JAIL_POS.x, 2.0, JAIL_POS.z + 10);
+          if (state.jailTimer <= 0) releaseFromJail();
+          renderer.render(scene, camera);
+          return;
+        }
+
+        state.time += dt;
+        const targetPos = state.inCar ? playerCar.position : state.playerPos;
+
+        if (state.inCar) {
+          interactPrompt.style.display = 'none';
+          const usingNitro = keys.nitro && state.nitro > 1 && keys.up;
+          const maxSpeed = usingNitro ? 48 : 34;
+          const accel = usingNitro ? 36 : 22;
+
+          if (keys.up) state.speed = Math.min(maxSpeed, state.speed + accel * dt);
+          else if (keys.down) state.speed = Math.max(-15, state.speed - 22 * dt);
+          else state.speed *= Math.pow(0.25, dt);
+          if (keys.brake) state.speed *= Math.pow(0.05, dt);
+          state.nitro = usingNitro ? Math.max(0, state.nitro - 25 * dt) : Math.min(100, state.nitro + 12 * dt);
+
+          if (Math.abs(state.speed) > 0.6) {
+            const dir = state.speed >= 0 ? 1 : -1;
+            if (keys.left) state.carAngle += 2.35 * dt * dir;
+            if (keys.right) state.carAngle -= 2.35 * dt * dir;
+          }
+          const nx = playerCar.position.x + Math.sin(state.carAngle) * state.speed * dt;
+          const nz = playerCar.position.z + Math.cos(state.carAngle) * state.speed * dt;
+          if (!collides(nx, playerCar.position.z, 1.8)) playerCar.position.x = nx; else state.speed *= -0.35;
+          if (!collides(playerCar.position.x, nz, 1.8)) playerCar.position.z = nz; else state.speed *= -0.35;
+          playerCar.rotation.y = state.carAngle;
+
+          camera.position.lerp(new THREE.Vector3(
+            playerCar.position.x - Math.sin(state.carAngle) * 12.2,
+            6.4,
+            playerCar.position.z - Math.cos(state.carAngle) * 12.2
+          ), 0.14);
+          camera.lookAt(playerCar.position.x, 1.6, playerCar.position.z);
+        } else {
+          const runSpeed = keys.nitro ? 16 : 10.5;
+          const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+          const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+
+          if (document.pointerLockElement !== canvas) {
+            if (keys.left) state.yaw += 2.2 * dt;
+            if (keys.right) state.yaw -= 2.2 * dt;
+          }
+
+          let moveVec = new THREE.Vector3();
+          if (keys.up) moveVec.add(forward);
+          if (keys.down) moveVec.sub(forward);
+          if (document.pointerLockElement === canvas) {
+            if (keys.left) moveVec.sub(right);
+            if (keys.right) moveVec.add(right);
+          }
+
+          if (moveVec.lengthSq() > 0) {
+            moveVec.normalize().multiplyScalar(runSpeed * dt);
+            const nx = state.playerPos.x + moveVec.x;
+            const nz = state.playerPos.z + moveVec.z;
+            if (!collides(nx, state.playerPos.z, 0.7)) state.playerPos.x = nx;
+            if (!collides(state.playerPos.x, nz, 0.7)) state.playerPos.z = nz;
+            fpWeapon.position.y = -0.25 + Math.sin(now * 0.012) * 0.012;
+          }
+
+          camera.position.copy(state.playerPos);
+          camera.rotation.order = 'YXZ';
+          camera.rotation.y = state.yaw;
+          camera.rotation.x = state.pitch;
+
+          state.shootCooldown = Math.max(0, state.shootCooldown - dt);
+          if (keys.shoot && state.shootCooldown <= 0) {
+            state.shootCooldown = 0.14;
+            const shootDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+            fireBullet(camera.position.clone().add(shootDir.clone().multiplyScalar(0.8)), shootDir, true);
+            muzzleFlash.visible = true;
+            fpWeapon.position.z = -0.44;
+            setTimeout(() => { muzzleFlash.visible = false; fpWeapon.position.z = -0.52; }, 55);
+          }
+
+          if (!bankRobbed && state.playerPos.distanceTo(VAULT_POS) < 6.0) {
+            interactPrompt.textContent = 'اضغط [E] أو [F] لسرقة خزنة البنك ($5,000)';
+            interactPrompt.style.display = 'block';
+          } else if (state.playerPos.distanceTo(playerCar.position) < 6.0) {
+            interactPrompt.textContent = 'اضغط [E] أو [F] للدخول إلى السيارة';
+            interactPrompt.style.display = 'block';
+          } else {
+            interactPrompt.style.display = 'none';
+          }
+        }
+
+        // تحديث القنابل المرمية
+        for (let i = grenades.length - 1; i >= 0; i--) {
+          const g = grenades[i];
+          g.vel.y -= 28 * dt;
+          g.mesh.position.addScaledVector(g.vel, dt);
+          if (g.mesh.position.y < 0.26) {
+            g.mesh.position.y = 0.26;
+            g.vel.y *= -0.45;
+            g.vel.x *= 0.7; g.vel.z *= 0.7;
+          }
+          g.fuse -= dt;
+          if (g.fuse <= 0) {
+            triggerExplosion(g.mesh.position.clone(), 16);
+            scene.remove(g.mesh);
+            grenades.splice(i, 1);
+          }
+        }
+
+        // جمع الغنائم
+        for (let i = lootItems.length - 1; i >= 0; i--) {
+          const item = lootItems[i];
+          item.mesh.rotation.y += dt * 2.4;
+          if (targetPos.distanceTo(item.mesh.position) < 3.6) {
+            state.money += item.value;
+            state.health = Math.min(100, state.health + 10);
+            sfx.playLoot();
+            showToast(`+$${item.value} غنيمة!`);
+            scene.remove(item.mesh); lootItems.splice(i, 1);
+            spawnLoot(1);
+            const newWanted = Math.min(5, 1 + Math.floor(state.money / 2500));
+            if (newWanted > state.wanted) {
+              state.wanted = newWanted;
+              spawnPoliceCar();
+              showToast(`⚠️ ارتفع مستوى المطاردة إلى ${state.wanted} نجوم!`);
+            }
+          }
+        }
+
+        state.sirenBlink += dt * 10;
+        let closestDist = 999;
+        for (const p of policeCars) {
+          const dx = targetPos.x - p.mesh.position.x;
+          const dz = targetPos.z - p.mesh.position.z;
+          const dist = Math.hypot(dx, dz);
+          closestDist = Math.min(closestDist, dist);
+
+          const redOn = Math.sin(state.sirenBlink) > 0;
+          p.mesh.userData.redBar.material.color.setHex(redOn ? 0xff0000 : 0x450a0a);
+          p.mesh.userData.blueBar.material.color.setHex(!redOn ? 0x3b82f6 : 0x172554);
+
+          if (!state.inCar && dist < 45 && !p.deployedOfficer) deployOfficerFromCar(p);
+
+          if (dist > 8 || state.inCar) {
+            const targetAngle = Math.atan2(dx, dz);
+            p.mesh.rotation.y = targetAngle;
+            const chaseSpeed = p.maxSpeed + state.wanted * 0.8;
+            const px = p.mesh.position.x + Math.sin(targetAngle) * chaseSpeed * dt;
+            const pz = p.mesh.position.z + Math.cos(targetAngle) * chaseSpeed * dt;
+            if (!collides(px, p.mesh.position.z, 1.7)) p.mesh.position.x = px;
+            if (!collides(p.mesh.position.x, pz, 1.7)) p.mesh.position.z = pz;
+          }
+
+          p.cooldown = Math.max(0, p.cooldown - dt);
+          if (state.inCar && dist < 3.2 && p.cooldown <= 0) {
+            state.health -= 12; p.cooldown = 1.0; state.speed *= 0.5;
+            flashDamage();
+            if (state.health <= 0) sendToJail();
+          }
+        }
+
+        for (let i = policeOfficers.length - 1; i >= 0; i--) {
+          const o = policeOfficers[i];
+          const dx = targetPos.x - o.mesh.position.x;
+          const dz = targetPos.z - o.mesh.position.z;
+          const dist = Math.hypot(dx, dz);
+          const angle = Math.atan2(dx, dz);
+          o.mesh.rotation.y = angle;
+
+          if (dist > 6) {
+            const ox = o.mesh.position.x + Math.sin(angle) * 6.5 * dt;
+            const oz = o.mesh.position.z + Math.cos(angle) * 6.5 * dt;
+            if (!collides(ox, o.mesh.position.z, 0.7)) o.mesh.position.x = ox;
+            if (!collides(o.mesh.position.x, oz, 0.7)) o.mesh.position.z = oz;
+          }
+
+          o.fireCooldown -= dt;
+          if (dist < 42 && o.fireCooldown <= 0) {
+            o.fireCooldown = 1.35;
+            const origin = o.mesh.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+            const dir = targetPos.clone().sub(origin).normalize();
+            fireBullet(origin, dir, false);
+          }
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.mesh.position.addScaledVector(b.vel, dt);
+          b.life -= dt;
+          let hit = b.life <= 0 || collides(b.mesh.position.x, b.mesh.position.z, 0.2);
+
+          if (!hit && b.isPlayer) {
+            for (let k = policeCars.length - 1; k >= 0; k--) {
+              const pCar = policeCars[k];
+              if (b.mesh.position.distanceTo(pCar.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0))) < 2.6) {
+                pCar.hp -= 1; hit = true;
+                if (pCar.hp <= 0) {
+                  triggerExplosion(pCar.mesh.position.clone(), 12);
+                }
+                break;
+              }
+            }
+            if (!hit) {
+              for (let j = policeOfficers.length - 1; j >= 0; j--) {
+                const o = policeOfficers[j];
+                if (b.mesh.position.distanceTo(o.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0))) < 1.3) {
+                  o.hp -= 1; hit = true;
+                  if (o.hp <= 0) {
+                    scene.remove(o.mesh); policeOfficers.splice(j, 1);
+                    state.money += 300;
+                    showToast('+$300 تم تحييد ضابط شرطة!');
+                  }
+                  break;
+                }
+              }
+            }
+          } else if (!hit && !b.isPlayer) {
+            if (b.mesh.position.distanceTo(targetPos) < 1.5) {
+              state.health -= state.inCar ? 4 : 8; hit = true;
+              flashDamage();
+              if (state.health <= 0) sendToJail();
+            }
+          }
+          if (hit) { scene.remove(b.mesh); bullets.splice(i, 1); }
+        }
+
+        for (let i = explosions.length - 1; i >= 0; i--) {
+          const ex = explosions[i];
+          ex.life -= dt;
+          ex.ring.scale.addScalar(14 * dt);
+          ex.ring.material.opacity = Math.max(0, ex.life / 0.7);
+          ex.sparks.forEach((sp) => {
+            sp.vel.y -= 28 * dt;
+            sp.mesh.position.addScaledVector(sp.vel, dt);
+          });
+          if (ex.life <= 0) {
+            scene.remove(ex.ring);
+            ex.sparks.forEach((sp) => scene.remove(sp.mesh));
+            explosions.splice(i, 1);
+          }
+        }
+
+        sfx.updateSiren(dt, true, closestDist);
+        updateHUD();
+        drawMinimap();
+      } else {
+        const camAngle = now * 0.00022;
+        camera.position.set(Math.cos(camAngle) * 75, 36, Math.sin(camAngle) * 75);
+        camera.lookAt(0, 6, 0);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
